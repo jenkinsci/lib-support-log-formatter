@@ -68,52 +68,51 @@ class SupportLogFormatterTest {
                         """,
                 Level.WARNING, "failed to do stuff", new PhonyException("oops", new PhonyException2("lol", null)));
         assertFormatting("1970-01-01 00:00:00.000+0000 [id=999]\tWARNING\tsome.pkg.Catcher#robust: failed to do stuff\n" +
-                        "I\n" + currentPlatformLineSeparatorIndicator() + "> am\n" + currentPlatformLineSeparatorIndicator() + "> fancy\n" +
+                        "I\n  \u21b3 am\n  \u21b3 fancy\n" +
                         "Caused: PhonyException: oops\n" +
                         "\tat some.other.pkg.Thrower.buggy(Thrower.java:123)\n" +
                         "\tat some.pkg.Catcher.robust(Catcher.java:456)\n",
                 Level.WARNING, "failed to do stuff", new PhonyException("oops", new FancyException()));
         assertFormatting("1970-01-01 00:00:00.000+0000 [id=999]\tWARNING\tsome.pkg.Catcher#robust: failed to do stuff\n" +
-                        "Also:   I\n\t" + currentPlatformLineSeparatorIndicator() + "> am\n\t" + currentPlatformLineSeparatorIndicator() + "> fancy\n" +
+                        "Also:   I\n\t  \u21b3 am\n\t  \u21b3 fancy\n" +
                         "PhonyException: oops\n" +
                         "\tat some.other.pkg.Thrower.buggy(Thrower.java:123)\n" +
                         "\tat some.pkg.Catcher.robust(Catcher.java:456)\n",
                 Level.WARNING, "failed to do stuff", new PhonyException("oops", null, new FancyException()));
     }
 
-    private static String currentPlatformLineSeparatorIndicator() {
-        return System.lineSeparator().equals("\n") ? "[LF]" : "[CRLF]";
-    }
-
     @Test
     void testTransformBasics() {
         assertThat(transformMessage("foo", ""), is("foo"));
         assertThat(transformMessage("foo", "    "), is("foo"));
-        assertThat(transformMessage("foo\nbar", ""), is("foo" + System.lineSeparator() + "[LF]> bar"));
-        assertThat(transformMessage("foo\nbar", "    "), is("foo" + System.lineSeparator() + "    [LF]> bar"));
-        assertThat(transformMessage("foo\rbar", ""), is("foo" + System.lineSeparator() + "[CR]> bar"));
-        assertThat(transformMessage("foo\rbar", "    "), is("foo" + System.lineSeparator() + "    [CR]> bar"));
-        assertThat(transformMessage("foo\r\nbar", ""), is("foo" + System.lineSeparator() + "[CRLF]> bar"));
-        assertThat(transformMessage("foo\r\nbar", "    "), is("foo" + System.lineSeparator() + "    [CRLF]> bar"));
-        assertThat(transformMessage("foo\n\rbar", ""), is("foo" + System.lineSeparator() + "[LF]> " + System.lineSeparator() + "[CR]> bar"));
-        assertThat(transformMessage("foo\n\rbar", "    "), is("foo" + System.lineSeparator() + "    [LF]> " + System.lineSeparator() + "    [CR]> bar"));
+        assertThat(transformMessage("foo\n", ""), is("foo\n"));
+        assertThat(transformMessage("foo\r", ""), is("foo\r"));
+        assertThat(transformMessage("foo\r\n", ""), is("foo" + System.lineSeparator()));
+        assertThat(transformMessage("foo\nbar", ""), is("foo" + System.lineSeparator() + "  \u21b3 bar"));
+        assertThat(transformMessage("foo\nbar", "    "), is("foo" + System.lineSeparator() + "      \u21b3 bar"));
+        assertThat(transformMessage("foo\rbar", ""), is("foo" + System.lineSeparator() + "  \u21b3 bar"));
+        assertThat(transformMessage("foo\rbar", "    "), is("foo" + System.lineSeparator() + "      \u21b3 bar"));
+        assertThat(transformMessage("foo\r\nbar", ""), is("foo" + System.lineSeparator() + "  \u21b3 bar"));
+        assertThat(transformMessage("foo\r\nbar", "    "), is("foo" + System.lineSeparator() + "      \u21b3 bar"));
+        assertThat(transformMessage("foo\n\rbar", ""), is("foo" + System.lineSeparator() + "  \u21b3 " + System.lineSeparator() + "  \u21b3 bar"));
+        assertThat(transformMessage("foo\n\rbar", "    "), is("foo" + System.lineSeparator() + "      \u21b3 " + System.lineSeparator() + "      \u21b3 bar"));
     }
 
     @Test
     void testNewlinesForSecurity3424() {
         assertFormatting("""
                         1970-01-01 00:00:00.000+0000 [id=999]    WARNING    some.pkg.Catcher#robust: oh no
-                        [LF]> 1970-01-01 00:00:00.000+0000 [id=999]    SEVERE    fake.Class#foo: injected
+                          \u21b3 1970-01-01 00:00:00.000+0000 [id=999]    SEVERE    fake.Class#foo: injected
                         Also:   SuppressedException: I
-                            [LF]> am
-                            [LF]> suppressed
+                            \u21b3 am
+                            \u21b3 suppressed
                                 at suppressions.Suppressor.suppress(Suppressor.java:314)
                         PhonyException2: foo
-                        [LF]>
-                        [LF]> bar
+                          \u21b3
+                          \u21b3 bar
                             at elsewhere.Classname.deeper(Classname.java:321)
                         Caused: PhonyException: Where is this?
-                        [LF]>     at fake.Class.method(Class.java:111)
+                          \u21b3     at fake.Class.method(Class.java:111)
                             at some.other.pkg.Thrower.buggy(Thrower.java:123)
                             at some.pkg.Catcher.robust(Catcher.java:456)
                         """,
@@ -121,6 +120,20 @@ class SupportLogFormatterTest {
                 new PhonyException("Where is this?\n\tat fake.Class.method(Class.java:111)",
                         new PhonyException2("foo\n\nbar", null,
                                 new SuppressedException("I\nam\nsuppressed", null))));
+    }
+
+    @Test
+    void testFormatExactContinuationIndent() {
+        LogRecord lr = new LogRecord(Level.WARNING, "oh no\n1970-01-01 00:00:00.000+0000 [id=999]\tSEVERE\tfake.Class#foo: injected");
+        lr.setLongThreadID(999);
+        lr.setSourceClassName("some.pkg.Catcher");
+        lr.setSourceMethodName("robust");
+        lr.setInstant(Instant.ofEpochMilli(0));
+        assertThat(
+                new SupportLogFormatter().format(lr),
+                is("1970-01-01 00:00:00.000+0000 [id=999]\tWARNING\tsome.pkg.Catcher#robust: oh no"
+                        + System.lineSeparator()
+                        + "  \u21b3 1970-01-01 00:00:00.000+0000 [id=999]\tSEVERE\tfake.Class#foo: injected\n"));
     }
 
     // TODO test abbreviateClassName
