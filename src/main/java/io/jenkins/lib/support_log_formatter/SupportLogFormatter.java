@@ -45,14 +45,72 @@ import java.util.logging.LogRecord;
  */
 public class SupportLogFormatter extends Formatter {
 
-    private final static ThreadLocal<SimpleDateFormat> threadLocalDateFormat = ThreadLocal.withInitial(() -> {
-        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSSZ");
-        f.setTimeZone(TimeZone.getTimeZone("UTC"));
-        return f;
-    });
+    /**
+     * Every class this one links against, other than primitives.
+     * This class may be defined by a {@code hudson.remoting.RemoteClassLoader}
+     * when {@link #format} is called on the thread that dispatches Remoting commands (via {@code Channel.close} logging).
+     * Resolving a class reference lazily, even to a JDK type, calls {@code loadClass} on that loader,
+     * which can be blocked on a monitor held by a thread waiting for a remote response, which that thread would deliver.
+     * So all types are resolved eagerly in a static initializer, on a thread where blocking is harmless.
+     * {@code PreloadedTypesTest.preloadedTypesCoverEverythingLinked} checks that the list is complete.
+     * The same goes for {@code invokedynamic}, so {@code -XDstringConcat=inline} is used and lambdas are avoided.
+     */
+    static final String[] PRELOADED_TYPES = {
+        "io.jenkins.lib.support_log_formatter.SupportLogFormatter",
+        "java.io.PrintStream",
+        "java.io.PrintWriter",
+        "java.io.StringWriter",
+        "java.io.Writer",
+        "java.lang.Boolean",
+        "java.lang.CharSequence",
+        "java.lang.Class",
+        "java.lang.ClassLoader",
+        "java.lang.ClassNotFoundException",
+        "java.lang.Exception",
+        "java.lang.ExceptionInInitializerError",
+        "java.lang.Math",
+        "java.lang.NoSuchMethodException",
+        "java.lang.Object",
+        "java.lang.StackTraceElement",
+        "java.lang.String",
+        "java.lang.StringBuilder",
+        "java.lang.System",
+        "java.lang.ThreadLocal",
+        "java.lang.Throwable",
+        "java.lang.reflect.Method",
+        "java.text.SimpleDateFormat",
+        "java.util.Arrays",
+        "java.util.Date",
+        "java.util.HashSet",
+        "java.util.Set",
+        "java.util.TimeZone",
+        "java.util.logging.Formatter",
+        "java.util.logging.Level",
+        "java.util.logging.LogRecord",
+    };
+
+    static {
+        ClassLoader loader = SupportLogFormatter.class.getClassLoader();
+        for (String type : PRELOADED_TYPES) {
+            try {
+                Class.forName(type, true, loader);
+            } catch (ClassNotFoundException x) {
+                throw new ExceptionInInitializerError(x);
+            }
+        }
+    }
+
+    private final static ThreadLocal<SimpleDateFormat> threadLocalDateFormat = new ThreadLocal<>();
 
     protected String formatTime(LogRecord record) {
-        return threadLocalDateFormat.get().format(new Date(record.getMillis()));
+        // Not ThreadLocal.withInitial, since a lambda would be linked lazily via invokedynamic.
+        SimpleDateFormat f = threadLocalDateFormat.get();
+        if (f == null) {
+            f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSSZ");
+            f.setTimeZone(TimeZone.getTimeZone("UTC"));
+            threadLocalDateFormat.set(f);
+        }
+        return f.format(new Date(record.getMillis()));
     }
     private static final char[] CRLF = new char[] { '\r', '\n' };
 
