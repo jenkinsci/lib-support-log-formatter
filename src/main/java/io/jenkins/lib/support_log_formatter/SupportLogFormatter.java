@@ -30,7 +30,6 @@ import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.text.SimpleDateFormat;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
@@ -112,8 +111,6 @@ public class SupportLogFormatter extends Formatter {
         }
         return f.format(new Date(record.getMillis()));
     }
-    private static final char[] CRLF = new char[] { '\r', '\n' };
-
     /**
      * Transforms a log message string for use on the CLI.
      * @param message the original log message
@@ -128,24 +125,17 @@ public class SupportLogFormatter extends Formatter {
         final char[] chars = message.toCharArray();
         for (int i = 0; i < chars.length; i++) {
             char c = chars[i];
-
-            if (i < chars.length - 1 && Arrays.equals(CRLF, 0, 2, chars, i, i + 2)) {
+            if (c == '\r' || c == '\n') {
+                boolean isCrlf = c == '\r' && i + 1 < chars.length && chars[i + 1] == '\n';
+                int step = isCrlf ? 2 : 1;
                 // explicit line break indicator unless trailing newline
-                if (i < chars.length - CRLF.length) {
-                    sb.append(LINE_SEPARATOR).append(indent).append("[CRLF]").append(NEWLINE_INDICATOR);
+                if (i + step < chars.length) {
+                    sb.append(LINE_SEPARATOR).append(indent).append(NEWLINE_INDICATOR);
                 } else {
-                    sb.append(LINE_SEPARATOR);
+                    sb.append(isCrlf ? LINE_SEPARATOR : c);
                 }
-                i += 1;
-                continue;
-            }
-            if (c == '\n' || c == '\r') {
-                // explicit line break indicator unless trailing newline
-                // TODO Should we even consider \r to be a line break on its own?
-                if (i < chars.length - 1) {
-                    sb.append(LINE_SEPARATOR).append(indent).append(c == '\n' ? "[LF]" : "[CR]").append(NEWLINE_INDICATOR);
-                } else {
-                    sb.append(c);
+                if (isCrlf) {
+                    i++;
                 }
                 continue;
             }
@@ -155,7 +145,7 @@ public class SupportLogFormatter extends Formatter {
     }
 
     static /* quasi-final */ boolean DO_NOT_FORMAT_FOR_CLI = Boolean.getBoolean(SupportLogFormatter.class.getName() + ".DO_NOT_FORMAT_FOR_CLI");
-    static /* quasi-final */ String NEWLINE_INDICATOR = System.getProperty(SupportLogFormatter.class.getName() + ".NEWLINE_INDICATOR", "> ");
+    static /* quasi-final */ String NEWLINE_INDICATOR = System.getProperty(SupportLogFormatter.class.getName() + ".NEWLINE_INDICATOR", "  \u21b3 ");
 
     private static final String LINE_SEPARATOR = System.lineSeparator();
 
