@@ -31,6 +31,19 @@
         <ban-junit4-imports.skip>false</ban-junit4-imports.skip>
         <maven.compiler.release>17</maven.compiler.release>
     </properties>
+    <build>
+        <plugins>
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs>
+                        <!-- See SupportLogFormatter.PRELOADED_TYPES: no invokedynamic string concatenation, which would be linked lazily. -->
+                        <arg>-XDstringConcat=inline</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
     <dependencies>
         <dependency>
             <groupId>com.github.spotbugs</groupId>
@@ -51,6 +64,12 @@
         <dependency>
             <groupId>org.hamcrest</groupId>
             <artifactId>hamcrest</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.ow2.asm</groupId>
+            <artifactId>asm-commons</artifactId>
+            <version>9.9.1</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
